@@ -68,7 +68,7 @@ def train_one_epoch(model: torch.nn.Module,
 
     metrics_dict = {}
 
-    for i, (samples, targets) in enumerate(data_loader):
+    for i, (samples, targets) in enumerate(tqdm(data_loader)):
 
         samples = samples.to(args.device)
         targets = [utils.nested_dict_to_device(t, args.device) for t in targets]

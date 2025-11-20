@@ -19,7 +19,7 @@ filepath = Path(__file__)
 yaml_file_paths = (filepath.parents[1] / 'cfgs').glob("*.yaml")
 yaml_files = [yaml_file.stem.split('train_')[1] for yaml_file in yaml_file_paths]
 
-ex = sacred.Experiment('train')
+ex = sacred.Experiment('train', save_git_info=False)
 
 def train(respath, dataset) -> None:
     
@@ -40,7 +40,7 @@ def train(respath, dataset) -> None:
     if args.dn_track or args.dn_object:
         assert args.use_dab, f'DAB-DETR is needed to use denoised boxes for tracking / object detection. args.use_dab is currently set to {args.use_dab}'
 
-    utils.init_distributed_mode(args)
+    # utils.init_distributed_mode(args)
     print("git:\n  {}\n".format(utils.get_sha()))
 
     if args.CoMOT:
