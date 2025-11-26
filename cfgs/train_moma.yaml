@@ -1,4 +1,5 @@
 tracking: true
+resnet18_path : /lustre/fswork/projects/rech/hir/ucu28ql/torch_models/resnet18-f37072fd.pth
 freeze_backbone: False
 freeze_backbone_and_encoder: False
 lr: 0.0002
@@ -152,8 +153,8 @@ dataset: moma
 num_plots: 10
 # Miscellaneous
 # path where to save, empty for no saving
-output_dir: /projectnb/dunlop/ooconnor/MOT/models/Cell-TRACTR/results/moma
-data_dir: /projectnb/dunlop/ooconnor/MOT/data
+output_dir: /lustre/fswork/projects/rech/hir/ucu28ql/result/moma_temp
+data_dir: /lustre/fsn1/projects/rech/hir/commun/deeptracel-datasets
 # device to use for training / testing
 device: cuda
 seed: 42

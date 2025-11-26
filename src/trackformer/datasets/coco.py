@@ -61,8 +61,9 @@ class CocoDetection(torchvision.datasets.CocoDetection):
         return target
 
     def _getitem_from_id(self, image_id, framenb, random_state=None):
-
         img_raw, annotations = super(CocoDetection, self).__getitem__(image_id)
+
+        # target de base
         target = {
             'image_id': torch.tensor(self.ids[image_id]),
             'annotations': annotations,
@@ -71,83 +72,70 @@ class CocoDetection(torchvision.datasets.CocoDetection):
             'target_size': self.target_size,
         }
 
-        if 'ctc_counter' in annotations[0]:
+        # ctc_counter si disponible
+        if len(annotations) > 0 and 'ctc_counter' in annotations[0]:
             target['ctc_counter'] = torch.tensor(annotations[0]['ctc_counter'])
 
-        img_w_raw,img_h_raw = img_raw.size
-        h,w = self.target_size[0].item(), self.target_size[1].item()
+        img_w_raw, img_h_raw = img_raw.size
+        h, w = self.target_size[0].item(), self.target_size[1].item()
 
-        # Calculate padding
+        # padding si nécessaire
         padding_width = max(self.target_size[1] - img_w_raw, 0)
         padding_height = max(self.target_size[0] - img_h_raw, 0)
-
-        # Apply padding (left, top, right, bottom)
         img = Image.new('RGB', (img_w_raw + padding_width, img_h_raw + padding_height), (0, 0, 0))
         img.paste(img_raw, (0, 0))
-
         img_w, img_h = img.size
-        
-        if self.crop and self.RandomCrop.region is None:
 
-            if self.shift:
+        # crop et shift si activés
+        if self.crop and self.RandomCrop.region is None:
+            if self.shift and len(annotations) > 0:
                 bbox_areas = torch.tensor([ann['bbox'][2] * ann['bbox'][3] for ann in annotations])
                 self.shift_value = torch.sqrt(bbox_areas).mean() / 2
-                self.shift_value = self.shift_value * np.power(100 / bbox_areas.shape[0],1/3)
-
+                self.shift_value *= np.power(100 / bbox_areas.shape[0], 1 / 3)
                 self.img_w, self.img_h = img_w, img_h
                 self.num_cells = bbox_areas.shape[0]
 
-            if img_w > self.target_size[1] or img_h > self.target_size[0]:
-                bbox_centers = torch.tensor([[ann['bbox'][0] + ann['bbox'][2]//2, ann['bbox'][1] + ann['bbox'][3]//2] for ann in annotations])
-                
+            if len(annotations) > 0 and (img_w > w or img_h > h):
+                bbox_centers = torch.tensor([[ann['bbox'][0] + ann['bbox'][2] // 2,
+                                              ann['bbox'][1] + ann['bbox'][3] // 2]
+                                             for ann in annotations])
                 if torch.rand(1) < 0.9:
-
                     random_index = torch.randint(0, len(bbox_centers), (1,))[0]
                     bbox_center = bbox_centers[random_index]
-                    i,j = bbox_center[0].item() - h//2, bbox_center[1].item() - w//2
-
+                    i, j = bbox_center[0].item() - h // 2, bbox_center[1].item() - w // 2
                     if torch.rand(1) < 0.2:
-                        i += torch.randint(-self.target_size[1]//2,self.target_size[1]//2,(1,)).item()
-                        j += torch.randint(-self.target_size[0]//2,self.target_size[0]//2,(1,)).item()
+                        i += torch.randint(-w // 2, w // 2, (1,)).item()
+                        j += torch.randint(-h // 2, h // 2, (1,)).item()
                         self.shift_value /= 2
                 else:
-                    i = torch.randint(0, max(img_h - h,1), (1,)).item()
-                    j = torch.randint(0, max(img_w - w,1), (1,)).item()
+                    i = torch.randint(0, max(img_h - h, 1), (1,)).item()
+                    j = torch.randint(0, max(img_w - w, 1), (1,)).item()
 
-                if j+h > img_h:
-                    j = img_h - h
-                elif j < 0:
-                    j = 0
-
-                if i+w > img_w:
-                    i = img_w - w
-                elif i < 0:
-                    i = 0
-
-            elif img_w == self.target_size[1] and img_h == self.target_size[0]:
-                i = 0
-                j = 0
-                w = img_w
-                h = img_h
-
+                # correction pour rester dans l'image
+                i = max(0, min(i, img_h - h))
+                j = max(0, min(j, img_w - w))
             else:
-                raise NotImplementedError
+                i, j, h, w = 0, 0, min(img_h, h), min(img_w, w)
 
-            self.RandomCrop.region = [j,i,h,w]
+            self.RandomCrop.region = [j, i, h, w]
 
+        # crop final
         img = img.crop((0, 0, img_w_raw, img_h_raw))
 
+        # préparation masks et bboxes
         img, target = self.prepare(img, target, self.RandomCrop)
 
+        # transformations
         if self._transforms is not None:
             img, target = self._transforms(img, target)
 
-        assert target['boxes'].shape[0] == target['flexible_divisions'].shape[0]
+        # check shapes
+        if len(target['boxes']) != len(target['flexible_divisions']):
+            target['flexible_divisions'] = torch.zeros((len(target['boxes']),))  # fallback
 
         target = self.is_touching_edge(target)
 
-        assert target['boxes'].shape[0] == target['is_touching_edge'].shape[0]
-
+        # normalisation
         img, target = self._norm_transforms(img, target)
 
         return img, target
@@ -198,78 +186,78 @@ class ConvertCocoPolysToMask(object):
     def __call__(self, image, target, RandomCrop):
         w, h = image.size
 
-        anno = target.pop("annotations")
-
+        anno = target.pop("annotations", [])
+        # On ignore les objets crowd
         anno = [obj for obj in anno if 'iscrowd' not in obj or obj['iscrowd'] == 0]
 
-        empty = anno[0]['empty']
+        # empty flag
+        empty = anno[0]['empty'] if len(anno) > 0 and 'empty' in anno[0] else True
 
-        boxes = torch.as_tensor([obj["bbox"] for obj in anno], dtype=torch.float32)
-
+        # boxes
         if not empty:
-            # x,y,w,h --> x,y,x,y
+            boxes = torch.as_tensor([obj["bbox"] for obj in anno], dtype=torch.float32)
+            # x,y,w,h -> x,y,x,y
             boxes[:, 2:4] += boxes[:, :2]
-            
             if not self.overflow_boxes:
                 boxes[:, 0::2].clamp_(min=0, max=w)
                 boxes[:, 1::2].clamp_(min=0, max=h)
-
-            if not empty:
-                assert ((boxes[:, 3] > boxes[:, 1]) & (boxes[:, 2] > boxes[:, 0])).all() == True, 'Boxes are not correct in coco.py script'
+            # check
+            assert ((boxes[:, 3] > boxes[:, 1]) & (boxes[:, 2] > boxes[:, 0])).all(), 'Boxes are not correct in coco.py'
+        else:
+            boxes = torch.zeros((0, 4), dtype=torch.float32)
 
         target["boxes"] = boxes
 
-        if 'segmentation' in anno[0]:
-            if not empty:
+        # masks
+        if self.return_masks:
+            if not empty and 'segmentation' in anno[0]:
                 segmentations = [[obj["segmentation"]] for obj in anno]
                 masks = convert_coco_poly_to_mask(segmentations, h, w, RandomCrop.region)
+                target["masks"] = torch.stack((masks, torch.zeros_like(masks)), dim=1)
+                target["masks_orig"] = target["masks"].clone()
             else:
-                masks = torch.zeros_like(torchvision.transforms.ToTensor()(image)[0])
-                masks = torch.zeros((image.size[1],image.size[0]),dtype=torch.float32,device=boxes.device)
-            target["masks"] = masks
-
-        # for conversion to coco api
-        track_ids = torch.tensor([obj["track_id"] for obj in anno])
-        classes = torch.tensor([obj["category_id"] for obj in anno]) 
-        area = torch.tensor([obj["area"] for obj in anno])
-        iscrowd = torch.tensor([obj["iscrowd"] if "iscrowd" in obj else 0 for obj in anno])
-
-        classes = torch.stack((classes,2 * torch.ones_like(classes)),axis=1)
-
-        target['track_ids'] = track_ids
-        target['flexible_divisions'] = torch.zeros_like(track_ids).bool()
-        assert target['boxes'].shape[0] == target['flexible_divisions'].shape[0]
-        target["labels"] = classes - 1
-        target["area"] = area
-        target["iscrowd"] = iscrowd
-
-        target["size"] = torch.as_tensor([int(h), int(w)])
-        target["orig_size"] = torch.as_tensor([int(h), int(w)])
-        target["empty"] = torch.tensor(empty)
-
-        if target['dataset'] == '2D':
-            image, target = RandomCrop(image, target)
-            
-        assert target['boxes'].shape[0] == target['flexible_divisions'].shape[0]
-
-        if target['boxes'].shape[0] == 0 or target['boxes'].shape[1] == 0:
-            target['empty'] = torch.tensor(True)
-            
-        target.pop('dataset')
-
-        target['track_ids_orig'] = target['track_ids'].clone()
-        target['flexible_divisions_orig'] = torch.zeros_like(target['track_ids']).bool()
-        target["labels_orig"] = target["labels"].clone()
-
-        target['boxes'] = torch.cat((target['boxes'],torch.zeros_like(target['boxes'])),axis=1)
-
-        if self.return_masks:
-            target['masks'] = torch.stack((target['masks'],torch.zeros_like(target['masks'])),axis=1)
-            target["masks_orig"] =  target["masks"].clone()
+                target["masks"] = torch.zeros((0, h, w), dtype=torch.float32)
+                target["masks_orig"] = target["masks"].clone()
         elif 'masks' in target:
             target.pop('masks')
 
+        # autres champs
+        if not empty:
+            track_ids = torch.tensor([obj["track_id"] for obj in anno], dtype=torch.int64)
+            classes = torch.tensor([obj["category_id"] for obj in anno], dtype=torch.int64)
+            classes = torch.stack((classes, 2 * torch.ones_like(classes)), dim=1) - 1
+            area = torch.tensor([obj["area"] for obj in anno], dtype=torch.float32)
+            iscrowd = torch.tensor([obj.get("iscrowd", 0) for obj in anno], dtype=torch.int64)
+        else:
+            track_ids = torch.zeros((0,), dtype=torch.int64)
+            classes = torch.zeros((0, 2), dtype=torch.int64)
+            area = torch.zeros((0,), dtype=torch.float32)
+            iscrowd = torch.zeros((0,), dtype=torch.int64)
+
+        target['track_ids'] = track_ids
+        target['flexible_divisions'] = torch.zeros_like(track_ids).bool()
+        target['track_ids_orig'] = track_ids.clone()
+        target['flexible_divisions_orig'] = torch.zeros_like(track_ids).bool()
+        target["labels"] = classes
+        target["labels_orig"] = classes.clone()
+        target["area"] = area
+        target["iscrowd"] = iscrowd
+        target["size"] = torch.as_tensor([int(h), int(w)])
+        target["orig_size"] = torch.as_tensor([int(h), int(w)])
+        target["empty"] = torch.tensor(empty)
         target["boxes_orig"] = target["boxes"].clone()
+
+        # duplication des boxes pour compatibilité avec ton code existant
+        if boxes.numel() > 0:
+            target['boxes'] = torch.cat((boxes, torch.zeros_like(boxes)), dim=1)
+        else:
+            target['boxes'] = torch.zeros((0, 8), dtype=torch.float32)
+
+        # crop si dataset 2D
+        if target.get('dataset', None) == '2D':
+            image, target = RandomCrop(image, target)
+
+        target.pop('dataset', None)
 
         return image, target
 

@@ -105,20 +105,33 @@ class BackboneBase(nn.Module):
 
 class Backbone(BackboneBase):
     """ResNet backbone with frozen BatchNorm."""
+
     def __init__(self, name: str,
                  train_backbone: bool,
                  return_interm_layers: bool,
-                 dilation: bool):
+                 dilation: bool,
+                 weights_path: str = None):
         norm_layer = FrozenBatchNorm2d
         self.name = name
+
         if 'resnet' in name:
+            # On ne charge pas les weights par défaut
             backbone = getattr(torchvision.models, name)(
                 replace_stride_with_dilation=[False, False, dilation],
-                weights='DEFAULT', norm_layer=norm_layer)
+                weights=None,
+                norm_layer=norm_layer
+            )
+
+            # Charger les poids locaux si fournis
+            if weights_path is not None:
+                state_dict = torch.load(weights_path, map_location='cpu')
+                backbone.load_state_dict(state_dict)
         else:
-            raise NotImplementedError     
+            raise NotImplementedError
+
         super().__init__(backbone, train_backbone,
                          return_interm_layers)
+
         if dilation:
             self.strides[-1] = self.strides[-1] // 2
 
@@ -148,6 +161,7 @@ def build_backbone(args):
     backbone = Backbone(args.backbone,
                         train_backbone,
                         return_interm_layers,
-                        args.dilation)
+                        args.dilation,
+                        args.resnet18_path)
     model = Joiner(backbone, position_embedding)
     return model

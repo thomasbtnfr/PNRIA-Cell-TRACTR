@@ -67,9 +67,10 @@ def train_one_epoch(model: torch.nn.Module,
     ids = np.concatenate(([0],np.random.randint(0,len(data_loader),args.num_plots)))
 
     metrics_dict = {}
-
-    for i, (samples, targets) in enumerate(tqdm(data_loader)):
-
+    N = len(data_loader)
+    pbar = tqdm(enumerate(data_loader), total=N)
+    for i, (samples, targets) in pbar:
+        pbar.set_description(f"batch {i}/{N}")
         samples = samples.to(args.device)
         targets = [utils.nested_dict_to_device(t, args.device) for t in targets]
 

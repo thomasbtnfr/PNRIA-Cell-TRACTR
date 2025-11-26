@@ -219,8 +219,8 @@ if __name__ == '__main__':
     args = ex.run_commandline().config
     dataset = args['dataset']
 
-    respath = filepath.parents[1] / 'results' / dataset
-
-    respath.mkdir(exist_ok=True)
+    respath =  None #filepath.parents[1] / 'results' / dataset
+    # print("respath", respath)
+    # respath.mkdir(exist_ok=True)
 
     train(respath, dataset)
