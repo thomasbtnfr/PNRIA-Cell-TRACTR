@@ -70,7 +70,7 @@ def train_one_epoch(model: torch.nn.Module,
     N = len(data_loader)
     pbar = tqdm(enumerate(data_loader), total=N)
     for i, (samples, targets) in pbar:
-        pbar.set_description(f"batch {i}/{N}")
+        pbar.set_description(f"Epoch {epoch} batch {i}/{N}")
         samples = samples.to(args.device)
         targets = [utils.nested_dict_to_device(t, args.device) for t in targets]
 
@@ -132,7 +132,14 @@ def train_one_epoch(model: torch.nn.Module,
 
         if i > 0 and (i % interval == 0 or i == len(data_loader) - 1):
             utils.display_loss(metrics_dict,i,len(data_loader),epoch=epoch,dataset=dataset)
-    
+        print('ACC_DICT keys', acc_dict.keys())
+        # dict_keys(['track_bbox_acc', 'divisions_bbox_acc', 'new_cells_bbox_acc', 'track_mask_acc', 'divisions_mask_acc',
+        #            'new_cells_mask_acc', 'det_bbox_acc', 'det_mask_acc', 'OD_L1_det_bbox_acc', 'OD_L1_det_mask_acc'])
+
+        print('METRICS keys', acc_dict.keys())
+
+        # dict_keys(['track_bbox_acc', 'divisions_bbox_acc', 'new_cells_bbox_acc', 'track_mask_acc', 'divisions_mask_acc',
+        #            'new_cells_mask_acc', 'det_bbox_acc', 'det_mask_acc', 'OD_L1_det_bbox_acc', 'OD_L1_det_mask_acc'])
     return metrics_dict
 
 @torch.no_grad()

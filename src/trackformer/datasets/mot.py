@@ -206,7 +206,7 @@ class MOT(CocoDetection):
 def build_cells(image_set,args):
 
     root = Path(args.data_dir) / args.dataset / 'COCO'
-    print("build_cell root", root)
+
     assert root.exists()
 
     transforms, norm_transforms = make_coco_transforms_cells(image_set)

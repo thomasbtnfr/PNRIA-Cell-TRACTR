@@ -648,6 +648,7 @@ def calc_track_acc(track_acc_dict,outputs,targets,args, calc_mask_acc=True):
 
     track_acc_dict['track_bbox_acc'] = np.array((TP_bbox,TP_bbox + FN + FP + FP_bbox),dtype=np.int32)[None,None]
     track_acc_dict['divisions_bbox_acc'] = (div_acc + div_bbox_acc)[None,None]
+    # TODO Divisions
     track_acc_dict['new_cells_bbox_acc'] = (new_cells_acc + new_cells_bbox_acc)[None,None]
 
     if calc_mask_acc and 'pred_masks' in outputs:

@@ -224,7 +224,7 @@ class HungarianMatcher(nn.Module):
                     track_query_id = target[training_method][target_name]['track_query_match_ids'][prop_i]
                     prop_i += 1
 
-                    # If the cell tracks to a cell division, we use first prediction and flipped prediction
+                    # If the cell tracks to a cell division, we use first prediction and flipped prediction TODO DIV mathcing
                     if target[training_method][target_name]['labels'][track_query_id,1] == 0: 
                         save_1 = torch.clone(cost_matrix[i,j,track_query_id + sum(sizes[:i])])
                         save_2 = torch.clone(cost_matrix[i,j + num_queries,track_query_id + sum(sizes[:i])])

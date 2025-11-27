@@ -235,7 +235,7 @@ class DETRTrackingBase(nn.Module):
             elif (target[training_method][target_name]['prev_ind'][0] == prev_ind_out).sum() == 1:
                 pass
             else:
-                NotImplementedError
+                raise NotImplementedError
         if boxes is not None:
             return boxes
         else:

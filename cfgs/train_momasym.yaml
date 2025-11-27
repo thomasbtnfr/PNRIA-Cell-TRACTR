@@ -1,4 +1,6 @@
 tracking: true
+division_metric: 'centroid'      # 'centroid' (recommandé) ou 'iou'
+division_dist_thresh: 20.0       # seuil en pixels (ajuste selon ta résolution)
 freeze_backbone: False
 freeze_backbone_and_encoder: False
 lr: 0.0002
@@ -153,7 +155,7 @@ dataset: moma
 num_plots: 10
 # Miscellaneous
 # path where to save, empty for no saving
-output_dir: /lustre/fswork/projects/rech/hir/ucu28ql/result/momaasym
+output_dir: /lustre/fswork/projects/rech/hir/ucu28ql/result/momasym_batch2_init_temp
 data_dir: /lustre/fsn1/projects/rech/hir/commun/deeptracel-datasets
 
 # device to use for training / testing
