@@ -7,12 +7,9 @@ from pathlib import Path
 # 1️⃣  CONFIG – MODIFIEZ‑LES UNE SEULE FOIS SI NÉCESSAIRE
 # ==============================================================
 
-ROOT_DIR = "/home/hcourtei/Projects/Cell_proj/local_dev/data/moma/COCO"
-SPLIT    = "train"          # ou "val"
 
-IMG_DIR  = Path(ROOT_DIR) / SPLIT / "img"
-GT_DIR   = Path(ROOT_DIR) / SPLIT / "gt"
-MAN_DIR  = Path(ROOT_DIR) / "man_track" / SPLIT   # <— même niveau que train/val
+
+
 
 
 class VideoFrames:
@@ -27,9 +24,13 @@ class VideoFrames:
     # expression qui reconnait le nom d’une frame et extrait l’id vidéo
     _FRAME_RE = re.compile(r"CTC_(\d{2,})_frame_(\d{3})\.tif$", re.IGNORECASE)
 
-    def __init__(self, video_id):
+    def __init__(self, video_id, rootdir, split='train'):
         self.video_id = f'{video_id:02d}'
-
+        ROOT_DIR = rootdir
+        SPLIT = split  # ou "val"
+        IMG_DIR = Path(ROOT_DIR) / SPLIT / "img"
+        GT_DIR = Path(ROOT_DIR) / SPLIT / "gt"
+        MAN_DIR = Path(ROOT_DIR) / "man_track" / SPLIT  # <— même niveau que train/val
         # ---------------------------------------------------------
         # 1️⃣  Recherche des couples (image, gt)
         # ---------------------------------------------------------
@@ -85,7 +86,7 @@ class VideoFrames:
 
 if __name__ == "__main__":
     # changez l’identifiant selon la vidéo que vous voulez inspecter
-    vf = VideoFrames(2)
+    vf = VideoFrames(1)
 
     print(f"\n=== Vidéo {vf.video_id} ===")
     print(f"Nombre de frames  : {len(vf)}")

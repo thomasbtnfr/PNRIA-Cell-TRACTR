@@ -123,5 +123,6 @@ def view_video(vf, fps=10, file_gif=None):
 
 
 if __name__ == "__main__":
-    vf = VideoFrames(3)
+    root_dir = "/home/hcourtei/Projects/Cell_proj/data_temp/moma_asym/COCO"
+    vf = VideoFrames(1, root_dir)
     view_video(vf, file_gif=None, fps=10 )

@@ -15,7 +15,7 @@ batch_size: 2
 weight_decay: 0.0001
 epochs: 12
 lr_drop: 11
-target_size: (256,32)
+target_size: (137,66)
 # Number of object queries
 num_queries: 30
 # Flexible divisions
@@ -150,13 +150,13 @@ focal_loss: true
 focal_alpha: 0.25
 focal_gamma: 2
 # Dataset
-dataset: moma
+dataset: momasym
 # Number of plots
 num_plots: 10
 # Miscellaneous
 # path where to save, empty for no saving
-output_dir: /lustre/fswork/projects/rech/hir/ucu28ql/result/momasym_batch2_init_temp
-data_dir: /lustre/fsn1/projects/rech/hir/commun/deeptracel-datasets
+output_dir: /home/hcourtei/Projects/Cell_proj/results/temp
+data_dir: /home/hcourtei/Projects/Cell_proj/data_temp
 
 # device to use for training / testing
 device: cuda

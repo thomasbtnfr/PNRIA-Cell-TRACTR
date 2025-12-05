@@ -12,9 +12,9 @@ import numpy as np
 import torch
 import time
 
-from . import transforms as T
-from .coco import CocoDetection, make_coco_transforms_cells
-from ..util import misc
+import transforms as T
+from coco import CocoDetection, make_coco_transforms_cells
+from trackformer.util import misc
 
 class MOT(CocoDetection):
 
@@ -105,10 +105,14 @@ class MOT(CocoDetection):
         # We remove cells that disappear and reappear
         divisions = np.unique(man_track[:,-1])
         divisions = divisions[divisions != 0]
+        # print(f" in man_track/{ self.root.parts[-2]}/{str(man_track_id)}.txt' divisions are ", divisions)
+        # print(man_track[:, -1])
         for div in divisions:
             if (man_track[:,-1] == div).sum() != 2:
+                print("Cond erase")
                 man_track[man_track[:,-1] == div,-1] = 0
-
+        # print("AFTER")
+        # print(man_track[:,-1] )
         target = {'main': {}}
         main_target = target['main']
         main_target['man_track'] = torch.from_numpy(man_track).long()
@@ -116,7 +120,8 @@ class MOT(CocoDetection):
         target['dataset_nb'] = torch.tensor(int(dataset_nb))
 
         self.RandomCrop.region = None
-    
+        if framenb != idx:
+            print(f" XXX idx != framenb  {idx} !={framenb} ")
         prev_prev_img, prev_prev_target = self._getitem_from_id(idx-2, framenb-2)
         target['prev_prev_image'] = prev_prev_img
         main_target['prev_prev_target'] = prev_prev_target
@@ -153,7 +158,7 @@ class MOT(CocoDetection):
             main_target = misc.update_cropped_man_track(main_target)
 
         # This saves the original annotations. Used for display purposes only if args.display_all is True. It gets too cluttered when there are too many cells. Therefore, I'd only use this for moma
-        if self.dataset_type == 'moma':
+        if "moma" in self.dataset_type : #'moma' in
             target['target_og'] = {}
             target['target_og']['man_track'] = main_target['man_track'].clone()
                 
@@ -168,8 +173,22 @@ class MOT(CocoDetection):
                 
                 if 'masks' in main_target[target_name]:
                     target['target_og'][target_name]['masks'] = main_target[target_name]['masks'].clone()
+                # print(f' target_name {target_name}', target['target_og'][target_name])
 
         target['main']['training_method'] = 'main'
+        # DEBUG: final check before returning sample from dataset
+        cur_boxes = main_target['cur_target']['boxes']
+
+        # print(f"DBG-DATASET FINAL boxes shape={cur_boxes.shape}, dtype={cur_boxes.dtype}")
+        # if cur_boxes.numel() > 0:
+        #     print("DBG-DATASET FINAL boxes[:, -1] unique:", torch.unique(cur_boxes[:, -1]))
+        #     print("DBG-DATASET FINAL sample rows:", cur_boxes[:min(6, cur_boxes.shape[0])])
+        # else:
+        #     print("DBG-DATASET FINAL no boxes")
+        # also print flexible_divisions
+        # if 'flexible_divisions' in main_target['cur_target']:
+            # print("DBG-DATASET FINAL flexible_divisions unique:",
+            #       torch.unique(main_target['cur_target']['flexible_divisions'].int()))
 
         return img, target
     
@@ -189,7 +208,7 @@ class MOT(CocoDetection):
             else:
                 self.RandomCrop.region[0] = 0
 
-        if rand_num > 0.125 and rand_num < 0.375:
+        if 0.125 < rand_num < 0.375:
             if self.RandomCrop.region[1] + self.RandomCrop.region[3] + shift_x < self.img_w:
                 self.RandomCrop.region[1] += shift_x
             else:
@@ -215,10 +234,10 @@ def build_cells(image_set,args):
 
     if args.dataset == 'val':
         shift = False
-
-    dataset = MOT(
-        root / image_set / 'img',
-        root / 'annotations'/ image_set / ('anno.json'),
+    datadir = root / image_set / 'img'
+    print("imgdir", datadir)
+    dataset = MOT(datadir ,
+        root / 'annotations'/ image_set / 'anno.json',
         transforms,
         norm_transforms,
         return_masks=args.masks,
@@ -231,5 +250,38 @@ def build_cells(image_set,args):
     dataset.set_dataset_type(args.dataset)
     dataset.set_target_size(args.target_size)
     dataset.flex_div = args.flex_div
-    
+    print(f" {image_set} len {len(dataset)}")
+
     return dataset
+
+import yaml
+
+cfg_yaml = Path('/home/hcourtei/Projects/Cell_proj/PNRIA-Cell-TRACTR/cfgs/train_momasym.yaml')
+
+with cfg_yaml.open('r', encoding='utf-8') as f:
+    # safe_load évite l’exécution de code Python dangereux
+    cfg: dict = yaml.safe_load(f)
+from pprint import pprint
+import trackformer.util.misc as utils
+pprint(cfg)
+
+args = utils.nested_dict_to_namespace(cfg)
+dataset = build_cells('train', args)
+
+# dataset_val = build_cells('val', args)
+for idx in range(168): #[0,12] :#10,11,12]:
+    # print("-"*10, idx)
+    img, target = dataset[idx]
+    # print(img.shape)
+    # print(target['main'].keys())
+    #
+    # # dict_keys(['man_track', 'prev_prev_target', 'prev_target', 'cur_target', 'training_method'])
+    # pprint(target['main']['prev_target'])
+    # print(target['main']['prev_target']['boxes'])
+    # print(target['main']['prev_target']['boxes_orig'])
+
+# print(target['dataset_nb'])
+# print(target['prev_prev_image'])
+# print(target['prev_image'])
+# print(target['cur_image'])
+

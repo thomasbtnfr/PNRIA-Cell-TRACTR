@@ -6,13 +6,14 @@ Mostly copy-paste from https://github.com/pytorch/vision/blob/13b35ff/references
 """
 
 from collections import Counter
+from copy import deepcopy
 
 import torch
 import torch.utils.data
 import torchvision
 from pycocotools import mask as coco_mask
 import numpy as np
-from . import transforms as T
+import transforms as T
 from PIL import Image
 
 class CocoDetection(torchvision.datasets.CocoDetection):
@@ -62,7 +63,13 @@ class CocoDetection(torchvision.datasets.CocoDetection):
 
     def _getitem_from_id(self, image_id, framenb, random_state=None):
         img_raw, annotations = super(CocoDetection, self).__getitem__(image_id)
-
+        print("image_id", image_id)
+        # del annotations['segmentation']
+        ANNOTS= deepcopy((annotations))
+        if ANNOTS:
+            for ann in ANNOTS:
+                del ann['segmentation']
+                print(ann)
         # target de base
         target = {
             'image_id': torch.tensor(self.ids[image_id]),
@@ -248,10 +255,24 @@ class ConvertCocoPolysToMask(object):
         target["boxes_orig"] = target["boxes"].clone()
 
         # duplication des boxes pour compatibilité avec ton code existant
+
+        # if boxes.numel() > 0:
+        #     print("DBG-MASK BEFORE DUP boxes.shape", boxes.shape, "boxes[:,:4] sample:",
+        #           boxes[:min(3, boxes.shape[0]), :4])
+        # else:
+        #     print("DBG-MASK BEFORE DUP no boxes")
+
+
         if boxes.numel() > 0:
             target['boxes'] = torch.cat((boxes, torch.zeros_like(boxes)), dim=1)
         else:
             target['boxes'] = torch.zeros((0, 8), dtype=torch.float32)
+
+        # print("DBG-MASK AFTER DUP boxes.shape", target['boxes'].shape)
+        # show last column values for a few rows
+        # if target['boxes'].numel() > 0:
+        #     print("DBG-MASK AFTER DUP boxes[:, -1] unique:", torch.unique(target['boxes'][:, -1]))
+        #     print("DBG-MASK AFTER DUP boxes sample rows:", target['boxes'][:min(6, target['boxes'].shape[0])])
 
         # crop si dataset 2D
         if target.get('dataset', None) == '2D':
